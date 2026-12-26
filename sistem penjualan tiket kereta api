@@ -1,0 +1,216 @@
+#include <iostream>
+#include <string>
+using namespace std;
+
+// ===================================================================
+// SISTEM PENJUALAN KERETA API
+// 5 KELAS UTAMA : Penumpang, KeretaApi, Jadwal, Tiket, Pembayaran
+// TURUNAN       : PenumpangVIP, KeretaEksekutif
+// RELASI        : Pewarisan, Asosiasi, Agregasi
+// TAMBAHAN      : Jam, Tanggal, Harga Tiket
+// ===================================================================
+
+// -------------------------------------------------------------------
+// KELAS 1: PENUMPANG (Kelas Induk)
+// -------------------------------------------------------------------
+class Penumpang {
+public:
+    string nama;
+    string nik;
+    string noHP;
+
+    Penumpang(string nama, string nik, string noHP)
+        : nama(nama), nik(nik), noHP(noHP) {}
+
+    // Fungsi untuk turunan (akan di-override)
+    virtual double getDiskon() { return 0; } // Reguler = 0%
+    virtual string getTipe() { return "Reguler"; }
+
+    virtual void tampilkanInfo() {
+        cout << "Penumpang : " << nama << " (" << nik << ") - " << getTipe() << endl;
+    }
+    virtual ~Penumpang() {}
+};
+
+// -------------------------------------------------------------------
+// TURUNAN 1: PenumpangVIP
+// RELASI PEWARISAN: PenumpangVIP MEWARISI Penumpang
+// PenumpangVIP dapat semua atribut Penumpang (nama, nik, noHP)
+// + Tambahan: Diskon 20%
+// -------------------------------------------------------------------
+class PenumpangVIP : public Penumpang {
+public:
+    PenumpangVIP(string nama, string nik, string noHP)
+        : Penumpang(nama, nik, noHP) {}
+
+    double getDiskon() override { return 0.20; }
+    string getTipe() override { return "VIP"; }
+
+    void tampilkanInfo() override {
+        cout << "Penumpang : " << nama << " (" << nik << ") - " << getTipe() << " [Diskon 20%]" << endl;
+    }
+};
+
+// -------------------------------------------------------------------
+// KELAS 2: KERETA API (Kelas Induk)
+// -------------------------------------------------------------------
+class KeretaApi {
+public:
+    string namaKereta;
+    string kodeKereta;
+    int kapasitas;
+    int hargaDasar; // HARGA TIKET DASAR
+
+    KeretaApi(string nama, string kode, int kap, int harga)
+        : namaKereta(nama), kodeKereta(kode), kapasitas(kap), hargaDasar(harga) {}
+
+    virtual string getKelas() { return "Ekonomi"; }
+
+    virtual void tampilkanInfo() {
+        cout << "Kereta : " << namaKereta << " [" << kodeKereta << "] - " << getKelas()
+             << " | Harga: Rp " << hargaDasar << endl;
+    }
+    virtual ~KeretaApi() {}
+};
+
+// -------------------------------------------------------------------
+// TURUNAN 2: KeretaEksekutif
+// RELASI PEWARISAN: KeretaEksekutif MEWARISI KeretaApi
+// KeretaEksekutif dapat semua atribut KeretaApi
+// + Tambahan: Harga lebih mahal, fasilitas AC + Makan
+// -------------------------------------------------------------------
+class KeretaEksekutif : public KeretaApi {
+public:
+    KeretaEksekutif(string nama, string kode, int kap, int harga)
+        : KeretaApi(nama, kode, kap, harga) {}
+
+    string getKelas() override { return "Eksekutif"; }
+
+    void tampilkanInfo() override {
+        cout << "Kereta : " << namaKereta << " [" << kodeKereta << "] - " << getKelas()
+             << " [AC + Makan] | Harga: Rp " << hargaDasar << endl;
+    }
+};
+
+// -------------------------------------------------------------------
+// KELAS 3: JADWAL
+// RELASI AGREGASI: Jadwal PUNYA KeretaApi
+// Buktinya: KeretaApi* kereta (pakai pointer)
+// Artinya: Kalau Jadwal dihapus, Keretanya TETAP ADA
+// TAMBAHAN: Tanggal & Jam Berangkat / Jam Tiba
+// -------------------------------------------------------------------
+class Jadwal {
+public:
+    string idJadwal;
+    string asal;
+    string tujuan;
+    string tanggalBerangkat; // TANGGAL
+    string jamBerangkat;     // JAM BERANGKAT
+    string jamTiba;          // JAM TIBA
+    KeretaApi* kereta;       // <-- RELASI AGREGASI ke KeretaApi
+
+    Jadwal(string id, string asal, string tujuan, string tgl, string jamB, string jamT, KeretaApi* k)
+        : idJadwal(id), asal(asal), tujuan(tujuan), tanggalBerangkat(tgl),
+          jamBerangkat(jamB), jamTiba(jamT), kereta(k) {}
+
+    void tampilkanInfo() {
+        cout << "Jadwal " << idJadwal << " : " << asal << " -> " << tujuan << endl;
+        cout << "Tanggal : " << tanggalBerangkat << endl;
+        cout << "Jam     : " << jamBerangkat << " WIB - " << jamTiba << " WIB" << endl;
+        kereta->tampilkanInfo();
+    }
+};
+
+// -------------------------------------------------------------------
+// KELAS 4: TIKET
+// RELASI ASOSIASI: Tiket KENAL Penumpang & Jadwal
+// Buktinya: Penumpang* penumpang, Jadwal* jadwal (pakai pointer)
+// Artinya: Kalau Tiket dihapus, Penumpang & Jadwal TETAP ADA
+// TAMBAHAN: Harga Tiket Akhir = Harga Dasar - Diskon
+// -------------------------------------------------------------------
+class Tiket {
+public:
+    string kodeTiket;
+    Penumpang* penumpang; // <-- RELASI ASOSIASI ke Penumpang
+    Jadwal* jadwal;       // <-- RELASI ASOSIASI ke Jadwal
+    int hargaAkhir;       // <-- HARGA TIKET AKHIR
+
+    Tiket(string kode, Penumpang* p, Jadwal* j)
+        : kodeTiket(kode), penumpang(p), jadwal(j) {
+        // Rumus Harga: Harga Dasar Kereta - Diskon Penumpang
+        int hargaDasar = jadwal->kereta->hargaDasar;
+        double diskon = penumpang->getDiskon();
+        hargaAkhir = hargaDasar - (hargaDasar * diskon);
+    }
+
+    void tampilkanInfo() {
+        cout << "========== TIKET " << kodeTiket << " ==========" << endl;
+        penumpang->tampilkanInfo();
+        jadwal->tampilkanInfo();
+        cout << "Harga Tiket : Rp " << hargaAkhir << endl;
+        cout << "-----------------------------------" << endl;
+    }
+};
+
+// -------------------------------------------------------------------
+// KELAS 5: PEMBAYARAN
+// RELASI ASOSIASI: Pembayaran KENAL Tiket
+// Buktinya: Tiket* tiket (pakai pointer)
+// TAMBAHAN: Tanggal Bayar & Jam Bayar
+// -------------------------------------------------------------------
+class Pembayaran {
+public:
+    string idBayar;
+    Tiket* tiket; // <-- RELASI ASOSIASI ke Tiket
+    string metode;
+    string tanggalBayar; // TANGGAL BAYAR
+    string jamBayar;     // JAM BAYAR
+    bool lunas;
+
+    Pembayaran(string id, Tiket* t, string metode, string tglBayar, string jamBayar)
+        : idBayar(id), tiket(t), metode(metode), tanggalBayar(tglBayar), jamBayar(jamBayar), lunas(false) {}
+
+    void prosesBayar() {
+        lunas = true;
+        cout << "[Sukses] Pembayaran " << idBayar << " LUNAS via " << metode << endl;
+        cout << "         Total: Rp " << tiket->hargaAkhir << endl;
+        cout << "         Tanggal Bayar: " << tanggalBayar << " | Jam Bayar: " << jamBayar << " WIB" << endl;
+    }
+};
+
+// -------------------------------------------------------------------
+// PROGRAM UTAMA - CONTOH RELASI OBJEK
+// -------------------------------------------------------------------
+int main() {
+    cout << "==================================================\n";
+    cout << "      SISTEM PENJUALAN KERETA API (OOP)         \n";
+    cout << "==================================================\n";
+
+    // Objek Kereta (Induk & Turunan) + Harga
+    KeretaApi keretaEkonomi("Kahuripan", "KA-101", 200, 100000);
+    KeretaEksekutif keretaEksekutif("Argo Bromo", "KA-202", 50, 300000);
+
+    // Objek Penumpang (Induk & Turunan)
+    Penumpang p1("Ahmad Fauzi", "320101", "08123456789");
+    PenumpangVIP p2("Siti Aminah", "320102", "08987654321");
+
+    // Objek Jadwal (Tanggal + Jam Berangkat + Jam Tiba)
+    Jadwal jadwal1("JDW-001", "Bandung", "Surabaya", "10-12-2026", "08:00", "12:30", &keretaEkonomi);
+    Jadwal jadwal2("JDW-002", "Jakarta", "Yogyakarta", "11-12-2026", "09:30", "15:00", &keretaEksekutif);
+
+    // Objek Tiket (Relasi: Penumpang + Jadwal + Harga)
+    Tiket tiket1("TKT-001", &p1, &jadwal1); // Reguler + Ekonomi = 100.000
+    Tiket tiket2("TKT-002", &p2, &jadwal2); // VIP + Eksekutif = 300.000 - 20% = 240.000
+
+    tiket1.tampilkanInfo();
+    tiket2.tampilkanInfo();
+
+    // Objek Pembayaran (Relasi: Tiket + Tanggal + Jam Bayar)
+    Pembayaran bayar1("BYR-001", &tiket1, "Transfer Bank", "09-12-2026", "19:45");
+    Pembayaran bayar2("BYR-002", &tiket2, "QRIS", "09-12-2026", "20:10");
+
+    bayar1.prosesBayar();
+    bayar2.prosesBayar();
+
+    return 0;
+}
